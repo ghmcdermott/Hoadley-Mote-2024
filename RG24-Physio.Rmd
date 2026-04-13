@@ -1,0 +1,286 @@
+---
+title: "RG24-Physio"
+output: html_document
+date: "2025-10-03"
+---
+
+```{r setup, include=FALSE}
+
+library(ggplot2)
+library(tidyr)
+library(dplyr)
+library(patchwork)
+library(knitr)
+
+```
+
+
+```{r cars}
+DF <- read.csv("RG24-PR.csv")
+
+head(DF)
+str(DF)
+summary(DF)
+
+# Filter out NAs in photosynthetic rate
+df_clean <- DF %>%
+  filter(!is.na(PS.Rate.F..umol.hr.cm2.))
+
+
+# Calculate mean photosynthetic rate for heat treatment to order genotypes
+heat_means <- df_clean %>%
+  filter(Treatment == "Heat") %>%
+  group_by(Genet) %>%
+  summarise(mean_PS = mean(PS.Rate.F..umol.hr.cm2., na.rm = TRUE)) %>%
+  arrange(mean_PS)
+
+# Order genotypes based on mean photosynthetic rate in heat treatment
+genet_order <- heat_means$Genet
+
+# Create a factor for Genet to maintain order in plot
+df_clean$Genet <- factor(df_clean$Genet, levels = genet_order)
+
+# Create bar plot
+x <- ggplot(df_clean, aes(x = Genet, y = PS.Rate.F..umol.hr.cm2., fill = Treatment)) +
+  geom_bar(stat = "summary", fun = "mean", position = position_dodge(width = 0.45)) +
+  scale_fill_manual(values = c("Control" = "steelblue", "Heat" = "tomato")) +
+  labs(title = "Photosynthetic Rates: Heat vs Control by Genotype",
+       x = "Genotype",
+       y = "Photosynthetic Rate (umol/hr/cm²)") +
+  theme_minimal() +
+  theme(axis.text.x = element_text(angle = 45, hjust = 1))
+
+print(x)
+
+# Save with specific width, height, and dpi
+ggsave("PS-Rates.png", plot = x, width = 10, height = 6, dpi = 300, bg = "white")
+```
+
+###Calculate the difference in photosynthetic rates
+
+```{r cars}
+
+DF <- read.csv("RG24-PR.csv")
+
+df_clean <- DF %>%
+filter(!is.na(PS.Rate.F..umol.hr.cm2.))
+
+means <- df_clean %>%
+group_by(Genet, Treatment) %>%
+summarise(mean_PS = mean(PS.Rate.F..umol.hr.cm2., na.rm = TRUE), .groups = 'drop')
+
+means_wide <- means %>%
+pivot_wider(names_from = Treatment, values_from = mean_PS)
+
+###Calculate difference
+means_wide <- means_wide %>%
+mutate(diff = Heat - Control)
+
+# Define custom order of genotypes
+custom_genet_order <- c("OF15", "OF992", "OF3", "OF1006", "OF328", "OF97", "OF696", "OF980", "OF989", "OF132",
+                        "OF125", "OF1005", "OF677", "OF1004", "OF988", "OF993", "OF996", "OF999", "OF1019",
+                        "OF979", "OF61", "OF981", "OF986", "OF675", "OF991", "OF1", "OF1000", "OF1017", "OF983",
+                        "OF1002", "OF987", "OF678", "OF978", "OF686", "OF679", "OF100", "OF671", "OF977", "OF990",
+                        "OF75", "OF695", "OF1003", "OF98", "OF982", "OF701", "OF99", "OF457", "OF1018", "OF688",
+                        "OF984", "OF985", "OF697", "OF775", "OF801", "OF773", "OF976", "OF800", "OF774", "OF96",
+                        "OF995")
+
+# Filter to include only genotypes in the custom order and set factor levels
+means_wide <- means_wide %>%
+  filter(Genet %in% custom_genet_order) %>%
+  mutate(Genet = factor(Genet, levels = custom_genet_order))
+
+# Create the bar plot for differences
+diff_plot <- ggplot(means_wide, aes(x = Genet, y = diff)) +
+  geom_bar(stat = "identity", fill = "steelblue") +
+  labs(title = "Difference in Photosynthetic Rates (Heat - Control) by Genotype",
+       x = "Genotype",
+       y = "Difference in Photosynthetic Rate (umol/hr/cm²)") +
+  theme_minimal() +
+  theme(axis.text.x = element_text(angle = 45, hjust = 1))
+
+# Print the plot
+print(diff_plot)
+
+# Save the plot
+ggsave("PS-Diff-Ordered-For_LIT.png", plot = diff_plot, width = 20, height = 4, dpi = 300, bg = "white")
+
+
+### Order genos from least to greatest photosynthetic difference
+
+
+
+###Order genotypes
+genet_order <- means_wide %>%
+arrange(diff) %>%
+pull(Genet)
+
+##Maintain genotype order
+means_wide$Genet <- factor(means_wide$Genet, levels = genet_order)
+
+diff_plot <- ggplot(means_wide, aes(x = Genet, y = diff)) +
+geom_bar(stat = "identity", fill = "steelblue") +
+labs(title = "Difference in Photosynthetic Rates (Heat - Control) by Genotype",
+x = "Genotype",
+y = "Photosynthetic Rate (umol/hr/cm²)") +
+theme_minimal() +
+theme(axis.text.x = element_text(angle = 45, hjust = 1))
+
+
+print(diff_plot)
+
+
+ggsave("PS-Diff-Ordered1.png", plot = diff_plot, width = 20, height = 4, dpi = 300, bg = "white")
+
+```
+
+#### Create Respiration Figure
+
+```{r pressure, echo=FALSE}
+DF1 <- read.csv("RG24-Dark.csv")
+
+head(DF1)
+str(DF1)
+summary(DF1)
+
+
+# Filter out NAs in respiration rate
+df_clean_resp <- DF1 %>%
+  filter(!is.na(Resp.Rate.F..umol.hr.cm2.))
+
+# Calculate mean photosynthetic rate for heat treatment to order genotypes
+heat_means <- df_clean_resp %>%
+  filter(Treatment == "Heat") %>%
+  group_by(Genet) %>%
+  summarise(mean_Resp = mean(Resp.Rate.F..umol.hr.cm2., na.rm = TRUE)) %>%
+  arrange(mean_Resp)
+
+# Order genotypes based on mean photosynthetic rate in heat treatment
+genet_order_resp <- heat_means$Genet
+
+# Create a factor for Genet to maintain order in plot
+df_clean_resp$Genet <- factor(df_clean_resp$Genet, levels = genet_order)
+
+
+# Filter data to include only genotypes present in heat_means_resp
+df_clean_resp <- df_clean_resp %>%
+  filter(Genet %in% genet_order_resp)
+
+# Create a factor for Genet to maintain order in plot
+df_clean_resp$Genet <- factor(df_clean_resp$Genet, levels = genet_order_resp)
+
+# Create bar plot
+y <- ggplot(df_clean_resp, aes(x = Genet, y = Resp.Rate.F..umol.hr.cm2., fill = Treatment)) +
+  geom_bar(stat = "summary", fun = "mean", position = position_dodge(width = 0.45)) +
+  scale_fill_manual(values = c("Control" = "steelblue", "Heat" = "tomato")) +
+  labs(title = "Respiration Rates: Heat vs Control by Genotype",
+       x = "Genotype",
+       y = "Respiration Rate (umol/hr/cm²)") +
+  theme_minimal() +
+  theme(axis.text.x = element_text(angle = 45, hjust = 1))
+
+print(y)
+
+# Save with specific width, height, and dpi
+ggsave("Resp-Rates.png", plot = y, width = 10, height = 6, dpi = 300, bg = "white")
+```
+
+###Difference in respiration rates
+
+```{r pressure, echo=FALSE}
+
+
+DF1 <- read.csv("RG24-Dark.csv")
+
+# Clean the data by removing NAs in respiration rate
+df_clean_resp <- DF1 %>%
+  filter(!is.na(Resp.Rate.F..umol.hr.cm2.))
+
+# Calculate mean respiration rates for each genotype and treatment
+means_resp <- df_clean_resp %>%
+  group_by(Genet, Treatment) %>%
+  summarise(mean_Resp = mean(Resp.Rate.F..umol.hr.cm2., na.rm = TRUE), .groups = 'drop')
+
+# Pivot the data to have Control and Heat in separate columns
+means_wide_resp <- means_resp %>%
+  pivot_wider(names_from = Treatment, values_from = mean_Resp)
+
+# Calculate the difference (Heat - Control)
+means_wide_resp <- means_wide_resp %>%
+  mutate(diff = Heat - Control)
+
+# Define custom order of genotypes
+custom_genet_order <- c("OF15", "OF992", "OF3", "OF1006", "OF328", "OF97", "OF696", "OF980", "OF989", "OF132",
+                        "OF125", "OF1005", "OF677", "OF1004", "OF988", "OF993", "OF996", "OF999", "OF1019",
+                        "OF979", "OF61", "OF981", "OF986", "OF675", "OF991", "OF1", "OF1000", "OF1017", "OF983",
+                        "OF1002", "OF987", "OF678", "OF978", "OF686", "OF679", "OF100", "OF671", "OF977", "OF990",
+                        "OF75", "OF695", "OF1003", "OF98", "OF982", "OF701", "OF99", "OF457", "OF1018", "OF688",
+                        "OF984", "OF985", "OF697", "OF775", "OF801", "OF773", "OF976", "OF800", "OF774", "OF96",
+                        "OF995")
+
+# Filter to include only genotypes in the custom order and set factor levels
+means_wide_resp <- means_wide_resp %>%
+  filter(Genet %in% custom_genet_order) %>%
+  mutate(Genet = factor(Genet, levels = custom_genet_order))
+
+# Create the bar plot for differences
+diff_plot_resp <- ggplot(means_wide_resp, aes(x = Genet, y = diff)) +
+  geom_bar(stat = "identity", fill = "steelblue") +
+  labs(title = "Difference in Respiration Rates (Heat - Control) by Genotype",
+       x = "Genotype",
+       y = "Difference in Respiration Rate (umol/hr/cm²)") +
+  theme_minimal() +
+  theme(axis.text.x = element_text(angle = 45, hjust = 1))
+
+# Print the plot
+print(diff_plot_resp)
+
+# Save the plot
+ggsave("Resp-Diff-Ordered-For-LIT.png", plot = diff_plot_resp, width = 20, height = 4, dpi = 300, bg = "white")
+
+
+
+####To order genotypes by difference in respiration rate from least to greatest
+
+
+# Order genotypes by difference (least to greatest)
+genet_order_resp <- means_wide_resp %>%
+  arrange(diff) %>%
+  pull(Genet)
+
+# Create a factor for Genet to maintain order
+means_wide_resp$Genet <- factor(means_wide_resp$Genet, levels = genet_order_resp)
+
+# Create the bar plot for differences
+diff_plot_resp <- ggplot(means_wide_resp, aes(x = Genet, y = diff)) +
+  geom_bar(stat = "identity", fill = "steelblue") +
+  labs(title = "Difference in Respiration Rates (Heat - Control) by Genotype",
+       x = "Genotype",
+       y = "Respiration Rate (umol/hr/cm²)") +
+  theme_minimal() +
+  theme(axis.text.x = element_text(angle = 45, hjust = 1))
+
+# Print the plot
+print(diff_plot_resp)
+
+# Save the plot
+ggsave("Resp-Diff-Ordered.png", plot = diff_plot_resp, width = 10, height = 6, dpi = 300, bg = "white")
+
+
+
+# Create a table
+
+# Select relevant columns for the table
+table_data <- means_wide_resp %>%
+  select(Genet, diff) %>%
+  rename(`Genotype` = Genet, `Difference (Heat - Control)` = diff)
+
+# Print the table in RStudio
+kable(table_data, 
+      caption = "Difference in Respiration Rates (Control - Heat) by Genotype",
+      digits = 4, 
+      align = c("l", "r"))
+
+```
+
+Note that the `echo = FALSE` parameter was added to the code chunk to prevent printing of the R code that generated the plot.
